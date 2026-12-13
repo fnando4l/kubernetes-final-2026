@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nexus
+  namespace: final-project
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: nexus}
+  template:
+    metadata:
+      labels: {app: nexus}
+    spec:
+      initContainers:
+        - name: data-permissions
+          image: busybox:1.37
+          command: [sh, -c, 'chown -R 200:200 /nexus-data']
+          volumeMounts: [{name: data, mountPath: /nexus-data}]
+      containers:
+        - name: nexus
+          image: sonatype/nexus3:3.98.4
+          ports: [{containerPort: 8081}]
+          env:
+            - name: INSTALL4J_ADD_VM_PARAMS
+              value: '-Xms1024m -Xmx1024m -XX:MaxDirectMemorySize=512m -Djava.util.prefs.userRoot=/nexus-data/javaprefs'
+          resources:
+            requests: {cpu: 500m, memory: 1536Mi}
+            limits: {cpu: "2", memory: 2560Mi}
+          startupProbe:
+            httpGet: {path: /service/rest/v1/status, port: 8081}
+            failureThreshold: 90
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /service/rest/v1/status, port: 8081}
+            periodSeconds: 10
+          volumeMounts: [{name: data, mountPath: /nexus-data}]
+      volumes: [{name: data, persistentVolumeClaim: {claimName: nexus-pvc}}]

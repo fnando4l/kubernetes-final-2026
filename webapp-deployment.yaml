@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webapp
+  namespace: final-project
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: webapp}
+  template:
+    metadata:
+      labels: {app: webapp}
+    spec:
+      securityContext: {fsGroup: 10001}
+      initContainers:
+        - name: artifact-download
+          image: curlimages/curl:8.17.0
+          command: [sh, -ec]
+          args:
+            - 'curl --fail --silent --show-error --retry 10 --retry-delay 3 --user "admin:$NEXUS_PASSWORD" "http://nexus:8081/repository/maven-releases/com/fernand/final-webapp/$ARTIFACT_VERSION/final-webapp-$ARTIFACT_VERSION.jar" -o /app/app.jar'
+          env:
+            - {name: ARTIFACT_VERSION, value: '1.0.1'}
+            - name: NEXUS_PASSWORD
+              valueFrom: {secretKeyRef: {name: final-credentials, key: nexus-password}}
+          securityContext: {runAsUser: 10001, runAsGroup: 10001}
+          volumeMounts: [{name: app, mountPath: /app}]
+      containers:
+        - name: webapp
+          image: eclipse-temurin:21-jre
+          command: [java, -Xmx256m, -jar, /app/app.jar]
+          envFrom: [{configMapRef: {name: mysql-config}}]
+          ports: [{containerPort: 8080}]
+          securityContext: {runAsUser: 10001, runAsGroup: 10001}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          startupProbe:
+            httpGet: {path: /actuator/health, port: 8080}
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: 8080}
+            periodSeconds: 5
+          volumeMounts: [{name: app, mountPath: /app, readOnly: true}]
+      volumes: [{name: app, emptyDir: {}}]

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-config
+  namespace: final-project
+data:
+  MYSQL_DATABASE: finaldb
+  MYSQL_USER: finaluser
+  MYSQL_PASSWORD: FinalLabOnly2026
+  MYSQL_ROOT_PASSWORD: FinalRootLabOnly2026
+# These are deliberately public, local-lab credentials for Task 4, not reused passwords.
